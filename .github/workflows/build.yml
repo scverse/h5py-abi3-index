@@ -28,6 +28,8 @@ jobs:
           CIBW_BUILD: cp312-manylinux_x86_64
           # replaces h5py’s `[tool.cibuildwheel.linux.environment]`, so repeat its CFLAGS
           CIBW_ENVIRONMENT: H5PY_LIMITED_API=1 CFLAGS=-g1
+          # h5py’s uses `{project}`, which is this repo, not the h5py checkout
+          CIBW_TEST_COMMAND: bash {package}/ci/cibw_test_command.sh {package} {wheel}
       - run: pipx run abi3audit --strict --report wheelhouse/*.whl
       - name: Generate index
         run: |
