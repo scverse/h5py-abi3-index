@@ -1,0 +1,61 @@
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  H5PY_VERSION: 3.16.0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: h5py/h5py
+          ref: ${{ env.H5PY_VERSION }}
+          path: h5py
+      # https://github.com/h5py/h5py/pull/2589, released in h5py 3.17
+      - run: git -C h5py apply ../limited-api.patch
+      - uses: pypa/cibuildwheel@v4.3.5
+        with:
+          package-dir: h5py
+          output-dir: wheelhouse
+        env:
+          CIBW_BUILD: cp312-manylinux_x86_64
+          # replaces h5py’s `[tool.cibuildwheel.linux.environment]`, so repeat its CFLAGS
+          CIBW_ENVIRONMENT: H5PY_LIMITED_API=1 CFLAGS=-g1
+      - run: pipx run abi3audit --strict --report wheelhouse/*.whl
+      - name: Generate index
+        run: |
+          mkdir -p site/simple/h5py
+          mv wheelhouse/*.whl site/simple/h5py/
+          cd site/simple
+          echo '<!DOCTYPE html><html><body><a href="h5py/">h5py</a></body></html>' > index.html
+          {
+            echo '<!DOCTYPE html><html><body>'
+            for f in h5py/*.whl; do
+              n=$(basename "$f")
+              echo "<a href=\"$n#sha256=$(sha256sum "$f" | cut -d' ' -f1)\">$n</a><br>"
+            done
+            echo '</body></html>'
+          } > h5py/index.html
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1
