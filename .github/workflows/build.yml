@@ -12,11 +12,13 @@ env:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, build: cp312-manylinux_x86_64 }
           - { os: macos-latest, build: cp312-macosx_arm64 }
-          - { os: windows-latest, build: cp312-win_amd64 }
+          # h5py’s zlib/HDF5 build scripts hardcode the “Visual Studio 17 2022” CMake generator
+          - { os: windows-2022, build: cp312-win_amd64 }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
